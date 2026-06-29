@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic Document Intelligence System</title>
+    <meta name="description" content="AI-Powered QA over Unstructured Documents using LangGraph, PyTorch RAG, and Multi-Hop Reasoning">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Panel -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-icon"><i class="fa-solid fa-brain"></i></span>
+                    <h1>DocIntel <span class="logo-sub">AGENTIC</span></h1>
+                </div>
+            </div>
+            
+            <div class="sidebar-section">
+                <h3><i class="fa-solid fa-sliders"></i> Configuration</h3>
+                <div class="form-group">
+                    <label for="generation-mode">Query Engine</label>
+                    <select id="generation-mode">
+                        <option value="agentic" selected>Agentic RAG (LangGraph)</option>
+                        <option value="extractive">Simple RAG (Extractive)</option>
+                        <option value="api">Simple RAG (API)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="api-key-container">
+                    <label for="api-key">API Key (Gemini or HF Token)</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-key"></i>
+                        <input type="password" id="api-key" placeholder="Enter Gemini or HF key...">
+                    </div>
+                    <span class="field-desc">Required for Agentic mode. Gemini keys start with AIzaSy.</span>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3><i class="fa-solid fa-file-arrow-up"></i> Upload Documents</h3>
+                <div class="upload-zone" id="drop-zone">
+                    <input type="file" id="file-input" accept=".pdf,.txt" multiple style="display: none;">
+                    <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                    <p class="upload-title">Drag & Drop Files Here</p>
+                    <p class="upload-subtitle">Supports PDF & TXT</p>
+                    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('file-input').click()">Browse Files</button>
+                </div>
+                
+                <!-- Chunking Settings Toggle -->
+                <details class="advanced-settings">
+                    <summary><i class="fa-solid fa-cog"></i> Advanced Indexing Settings</summary>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label for="chunk-size">Chunk Size</label>
+                            <input type="number" id="chunk-size" value="600" min="200" max="2000" step="50">
+                        </div>
+                        <div class="form-group">
+                            <label for="chunk-overlap">Overlap</label>
+                            <input type="number" id="chunk-overlap" value="120" min="50" max="500" step="10">
+                        </div>
+                    </div>
+                </details>
+
+                <div class="upload-progress-list" id="upload-progress-list"></div>
+            </div>
+
+            <div class="sidebar-section flex-grow">
+                <h3><i class="fa-solid fa-folder-open"></i> Indexed Library</h3>
+                <div class="document-list-container">
+                    <ul class="document-list" id="document-list">
+                        <li class="empty-list-msg">No documents uploaded yet</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Footer Stats -->
+            <div class="sidebar-footer">
+                <div class="status-badge" id="system-status">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Connecting to backend...</span>
+                </div>
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <span class="stat-val" id="stat-docs">0</span>
+                        <span class="stat-lbl">Docs</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-val" id="stat-chunks">0</span>
+                        <span class="stat-lbl">Chunks</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-val" id="stat-device">CPU</span>
+                        <span class="stat-lbl">Device</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Header bar -->
+            <header class="main-header">
+                <div class="header-left">
+                    <h2>Agentic Document Intelligence</h2>
+                    <p class="subtitle">LangGraph Orchestration &bull; PyTorch RAG &bull; Multi-Hop Reasoning</p>
+                </div>
+                <div class="header-right">
+                    <button class="btn btn-secondary btn-icon" id="btn-clear-chat" title="Clear Chat History">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-icon" id="btn-theme-toggle" title="Toggle Light/Dark Theme">
+                        <i class="fa-solid fa-circle-half-stroke"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat & Results Layout -->
+            <div class="workspace-grid">
+                <!-- Left: Chat conversation area -->
+                <div class="chat-container">
+                    <div class="chat-messages" id="chat-messages">
+                        <!-- Welcome Message -->
+                        <div class="message system-message">
+                            <div class="message-content">
+                                <h3><i class="fa-solid fa-sparkles"></i> Welcome to Agentic DocIntel!</h3>
+                                <p>This system uses a <strong>LangGraph</strong> agent that autonomously decides how to answer your questions:</p>
+                                <ol>
+                                    <li>Upload documents (<strong>PDF</strong> or <strong>TXT</strong>) via the left sidebar.</li>
+                                    <li>Enter your <strong>Gemini API key</strong> for full agentic reasoning.</li>
+                                    <li>Ask a question &mdash; the agent will orchestrate, retrieve, critique, refine, and generate.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Form -->
+                    <form class="chat-input-container" id="chat-form">
+                        <div class="input-row">
+                            <input type="text" id="query-input" placeholder="Ask a question about the uploaded documents..." autocomplete="off" required>
+                            <button type="submit" class="btn btn-primary btn-send" id="btn-send">
+                                <span class="btn-text">Ask Agent</span>
+                                <span class="btn-icon"><i class="fa-solid fa-paper-plane"></i></span>
+                            </button>
+                        </div>
+                        <div class="input-controls">
+                            <div class="control-item">
+                                <label for="top-k-slider"><i class="fa-solid fa-list-ol"></i> Retrieve Chunks:</label>
+                                <input type="range" id="top-k-slider" min="2" max="8" value="4">
+                                <span id="top-k-val">4</span>
+                            </div>
+                            <div class="control-item text-right" id="engine-hint">
+                                <i class="fa-solid fa-diagram-project"></i> LangGraph multi-hop agentic pipeline
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Right: Attribution + Reasoning Trace panels -->
+                <div class="right-panels">
+                    <!-- Reasoning Trace Panel -->
+                    <div class="reasoning-panel">
+                        <div class="panel-header">
+                            <h3><i class="fa-solid fa-route"></i> Reasoning Trace</h3>
+                            <span class="badge" id="trace-steps">0 steps</span>
+                        </div>
+                        <div class="reasoning-body" id="reasoning-body">
+                            <div class="empty-reasoning-msg">
+                                <i class="fa-solid fa-diagram-project"></i>
+                                <p>Submit a query to see the agent's step-by-step reasoning process.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Source Attribution Panel -->
+                    <div class="attribution-panel">
+                        <div class="panel-header">
+                            <h3><i class="fa-solid fa-quote-left"></i> Source Attribution</h3>
+                            <span class="badge" id="source-count">0 chunks matched</span>
+                        </div>
+                        <div class="attribution-body" id="attribution-body">
+                            <div class="empty-attribution-msg">
+                                <i class="fa-solid fa-crosshairs"></i>
+                                <p>Submit a query to view retrieved document segments and confidence scores.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
